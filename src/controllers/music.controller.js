@@ -91,6 +91,18 @@ async function createAlbum(req, res) {
             return res.status(400).json({ message: "Album title is required" });
         }
 
+        let parsedMusics = [];
+        if (Array.isArray(musics)) {
+            parsedMusics = musics;
+        } else if (typeof musics === "string" && musics.trim()) {
+            try {
+                const decoded = JSON.parse(musics);
+                parsedMusics = Array.isArray(decoded) ? decoded : [musics];
+            } catch {
+                parsedMusics = musics.split(",").map((id) => id.trim()).filter(Boolean);
+            }
+        }
+
         let albumCover = coverImage || "";
         if (req.file) {
             const coverResult = await uploadFile(
@@ -106,13 +118,13 @@ async function createAlbum(req, res) {
             description: description || "",
             coverImage: albumCover,
             artist: req.user.id,
-            musics: musics || [],
+            musics: parsedMusics,
         });
 
         // If songs were provided, update those songs to reference this album
-        if (musics && musics.length > 0) {
+        if (parsedMusics.length > 0) {
             await musicModel.updateMany(
-                { _id: { $in: musics } },
+                { _id: { $in: parsedMusics } },
                 { $set: { album: album._id } }
             );
         }
